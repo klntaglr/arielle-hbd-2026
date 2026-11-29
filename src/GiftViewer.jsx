@@ -102,7 +102,7 @@ export function createGiftViewer(object, envTex) {
     const target = t < blowSt.forced ? 0.9 : t - blowSt.stamp < 0.2 ? blowSt.in : 0
     blowSt.lvl += (target - blowSt.lvl) * (1 - Math.exp(-dt * 12))
     const b = blowSt.lvl
-    if (b > 0.3) blowSt.time += dt * b
+    if (b > 0.12) blowSt.time += dt * Math.max(b, 0.5)
     else blowSt.time = Math.max(0, blowSt.time - dt * 0.5) // a weak puff: flames recover
     let alive = 0
     let lit = 0
@@ -286,6 +286,7 @@ export default function GiftViewer({ gift, viewRef, onClose }) {
   const pointers = useRef(new Map())
   const micRef = useRef(null)
   const alive = useRef(true)
+  const meterRef = useRef(null)
 
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
@@ -316,7 +317,10 @@ export default function GiftViewer({ gift, viewRef, onClose }) {
     if (mic === 'asking' || mic === 'on') return
     setMic('asking')
     try {
-      const m = await startBlowMic((l) => viewRef.current?.blow(l))
+      const m = await startBlowMic((l, raw) => {
+        viewRef.current?.blow(l)
+        if (meterRef.current) meterRef.current.style.transform = `scaleX(${Math.min(1, raw * 6).toFixed(2)})`
+      })
       if (!alive.current) return m.stop()
       micRef.current = m
       setMic('on')
@@ -382,6 +386,11 @@ export default function GiftViewer({ gift, viewRef, onClose }) {
                 <button className="gv__btn gv__btn--main" onClick={startMic} disabled={mic === 'asking' || mic === 'on'} aria-pressed={mic === 'on'}>
                   <Microphone2Icon size={18} aria-hidden="true" />
                   <span>{mic === 'on' ? 'Listening… blow now' : mic === 'asking' ? 'Allow the mic…' : 'Blow with your mic'}</span>
+                  {mic === 'on' && (
+                    <span className="gv__meter" aria-hidden="true">
+                      <i ref={meterRef} />
+                    </span>
+                  )}
                 </button>
                 <button className="gv__btn" onClick={() => viewRef.current?.puff()}>
                   Tap to blow

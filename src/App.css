@@ -1589,6 +1589,8 @@
 }
 .gv__btn--main { background: linear-gradient(135deg, #f6b6c8, #e58aa5); color: #3a1220; border-color: transparent; font-weight: 600; }
 .gv__btn:disabled { opacity: 0.85; cursor: default; }
+.gv__meter { width: 46px; height: 5px; border-radius: 3px; background: rgba(58, 18, 32, 0.25); overflow: hidden; }
+.gv__meter i { display: block; height: 100%; background: #3a1220; transform-origin: left; transform: scaleX(0); }
 .gv__btn[aria-pressed='true'] svg { animation: gvMic 1.2s ease-in-out infinite; }
 @keyframes gvMic { 50% { transform: scale(1.25); } }
 .gv__warn { flex-basis: 100%; margin: 0; font: 300 0.72rem 'Josefin Sans', system-ui, sans-serif; color: rgba(255, 227, 234, 0.7); }

@@ -1,8 +1,8 @@
 // Microphone "blow" detector (Web Audio, no dependencies).
 // Needs HTTPS (or localhost) + the user's permission, and must be started from a tap.
-const MIN_RMS = 0.05 // below this = not a blow (room noise / soft talking). Raise if it triggers too easily.
-const FULL_RMS = 0.3 // at or above this = full-strength blow. Lower if you have to blow too hard.
-const LOW_SHARE = 0.5 // blow noise is mostly low-frequency; speech has more highs
+const MIN_RMS = 0.02 // below this = not a blow (room noise / soft talking). Raise if it triggers too easily.
+const FULL_RMS = 0.14 // at or above this = full-strength blow. Lower if you have to blow too hard.
+const LOW_SHARE = 0.3 // only a mild penalty now; phone mics filter out most of the low frequencies
 
 export async function startBlowMic(onLevel) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('mic-unsupported')
@@ -22,6 +22,7 @@ export async function startBlowMic(onLevel) {
     throw e
   }
 
+  await ctx.resume?.() // Safari can suspend the context while the permission prompt is open
   const src = ctx.createMediaStreamSource(stream)
   const an = ctx.createAnalyser()
   an.fftSize = 1024
@@ -43,10 +44,16 @@ export async function startBlowMic(onLevel) {
 
   const tick = () => {
     raf = requestAnimationFrame(tick)
+    if (ctx.state !== 'running') ctx.resume?.()
     an.getFloatTimeDomainData(time)
     let s = 0
-    for (let i = 0; i < time.length; i++) s += time[i] * time[i]
-    const rms = Math.sqrt(s / time.length)
+    let pk = 0
+    for (let i = 0; i < time.length; i++) {
+      s += time[i] * time[i]
+      const a = Math.abs(time[i])
+      if (a > pk) pk = a
+    }
+    const rms = Math.max(Math.sqrt(s / time.length), pk * 0.35) // a hard blow clips: count the peak too
 
     an.getByteFrequencyData(freq)
     let lo = 0
@@ -58,16 +65,16 @@ export async function startBlowMic(onLevel) {
     const share = lo / (lo + hi + 1)
 
     // first half second: learn the room's noise floor
-    if (performance.now() - t0 < 500) {
-      ambient = Math.max(ambient, rms)
+    if (performance.now() - t0 < 400) {
+      ambient = Math.max(ambient, Math.min(rms, 0.02)) // capped: a blow right after the tap must not raise the floor
       return
     }
-    const floor = Math.max(MIN_RMS, ambient * 2.5)
+    const floor = Math.max(MIN_RMS, Math.min(ambient * 2, 0.05))
     const span = Math.max(FULL_RMS - floor, 0.1)
     let level = Math.min(Math.max((rms - floor) / span, 0), 1)
-    if (share < LOW_SHARE) level *= 0.3
+    if (share < LOW_SHARE) level *= 0.6
     smooth += (level - smooth) * 0.4
-    onLevel(smooth)
+    onLevel(smooth, rms)
   }
   raf = requestAnimationFrame(tick)
 
