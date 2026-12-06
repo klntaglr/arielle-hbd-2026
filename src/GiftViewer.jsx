@@ -3,6 +3,36 @@ import * as THREE from 'three'
 import { Microphone2Icon } from '@solar-icons/react/linear/microphone-2'
 import { startBlowMic } from './blowMic.js'
 
+// tunay na pinakamababang punto (per vertex / per instance). Ang Box3.setFromObject ay AABB lang ng naka-rotate na local boxes,
+// kaya sobrang baba ng min.y para sa nakahilig na object tulad ng bouquet (nalulutang tuloy ang anino)
+function lowestY(object) {
+  object.updateMatrixWorld(true)
+  const m = new THREE.Matrix4()
+  let min = Infinity
+  const see = (e, x, y, z) => {
+    const wy = e[1] * x + e[5] * y + e[9] * z + e[13]
+    if (wy < min) min = wy
+  }
+  object.traverse((o) => {
+    if (!o.isMesh || !o.visible || !o.geometry?.attributes.position) return
+    const g = o.geometry
+    if (o.isInstancedMesh) {
+      if (!g.boundingBox) g.computeBoundingBox()
+      const { min: a, max: b } = g.boundingBox
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m)
+        m.premultiply(o.matrixWorld)
+        for (let k = 0; k < 8; k++) see(m.elements, k & 1 ? b.x : a.x, k & 2 ? b.y : a.y, k & 4 ? b.z : a.z)
+      }
+    } else {
+      const p = g.attributes.position
+      const e = o.matrixWorld.elements
+      for (let i = 0; i < p.count; i++) see(e, p.getX(i), p.getY(i), p.getZ(i))
+    }
+  })
+  return min === Infinity ? 0 : min
+}
+
 // ginagamit ang parehong renderer; hinihiram lang ang basket habang bukas
 export function createGiftViewer(object, envTex) {
   const scene = new THREE.Scene()
@@ -28,14 +58,20 @@ export function createGiftViewer(object, envTex) {
   pivot.add(object)
   scene.add(pivot)
 
-  // malambot na anino sa ilalim
+  // malambot na anino sa ilalim + warm na pool ng ilaw, para kita na may pinagpapatungan ang object
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const x = c.getContext('2d')
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64)
-  g.addColorStop(0, 'rgba(0,0,0,0.6)')
-  g.addColorStop(1, 'rgba(0,0,0,0)')
+  g.addColorStop(0, 'rgba(255,222,214,0.22)')
+  g.addColorStop(0.7, 'rgba(255,222,214,0.07)')
+  g.addColorStop(1, 'rgba(255,222,214,0)')
   x.fillStyle = g
+  x.fillRect(0, 0, 128, 128)
+  const g2 = x.createRadialGradient(64, 64, 0, 64, 64, 40)
+  g2.addColorStop(0, 'rgba(0,0,0,0.6)')
+  g2.addColorStop(1, 'rgba(0,0,0,0)')
+  x.fillStyle = g2
   x.fillRect(0, 0, 128, 128)
   const shadowTex = new THREE.CanvasTexture(c)
   const shadow = new THREE.Mesh(
@@ -43,7 +79,7 @@ export function createGiftViewer(object, envTex) {
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
   )
   shadow.rotation.x = -Math.PI / 2
-  shadow.position.y = box.min.y - center.y
+  shadow.position.y = lowestY(object) // pivot is still identity here, so this is in the same space
   pivot.add(shadow)
 
   // cake candles: flame sprites are tagged in Scene.jsx (userData.flame)
@@ -167,7 +203,8 @@ export function createGiftViewer(object, envTex) {
       cur.pitch += (view.pitch - cur.pitch) * k
       cur.zoom += (view.zoom - cur.zoom) * k
       const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-      const dist = (radius / (half * Math.min(1, camera.aspect))) * 1.08 * cur.zoom
+      const mobileFrame = camera.aspect < 0.7 ? 0.88 : 1
+      const dist = (radius / (half * Math.min(1, camera.aspect))) * 1.08 * mobileFrame * cur.zoom
       camera.position.set(0, Math.sin(cur.pitch) * dist, Math.cos(cur.pitch) * dist)
       camera.lookAt(0, 0, 0)
       camera.updateProjectionMatrix()
@@ -250,28 +287,26 @@ export function createGiftViewer(object, envTex) {
 }
 
 const COPY = {
-dyson: [
-  'Dyson Airwrap',
-  'This was the one you wished for on my birthday last year. I told you that someday, when I make it in life, I’d buy you one. I still mean every word of that promise, beb. For now, it stays here on your wishlist, until one day I can finally turn it into yours.'
-],
-
-canon: [
-  'Canon PowerShot SX740 HS',
-  'When you graduate and pass PATS, やくそく, this one’s yours. I know how much you dream of vlogging and taking pictures in Japan, and I want you to have something to capture every little moment of that dream coming true. Someday, you won’t just be wishing for Japan anymore. You’ll be there.'
-],
-
-basket: [
-  'Makeup Basket',
-  'A little basket of things you’ve been wanting. Someday, I hope I can fill it for you for real, not just save them here. Until then, let me keep a little list of the things that make you happy, so I’ll know what to get you when I can.'
-],
-
-journey: [
-  'A Wish for You',
-  'My biggest wish for you, beb, is to pass PATS for 2027–2028. I know how much this means to you, and I hope one day you get to look back at all the sleepless nights, worries, and hard work and realize they brought you exactly where you were meant to be. I hope you get to Japan, see the places you’ve always dreamed of, and live a life filled with all the little things your heart has been wishing for. I’ll always be here, cheering for you, believing in you even on the days you find it hard to believe in yourself. You can do this, beb. I know you can. 頑張ってね、絶対できるよ。 🤍'
-],
+  dyson: [
+    'Dyson Airwrap',
+    'This was the one you wished for last year, and I never forgot it, beb. So here it is, it’s yours now. You deserve this and so much more. Enjoy it, you’ve earned every bit of it. 🤍',
+  ],
+  canon: [
+    'Canon PowerShot SX740 HS',
+    'This one’s yours, beb. I know how much you dream of vlogging and taking pictures in Japan, so I wanted you to have something to capture every little moment of it. You deserve it. Go make beautiful memories, and film all of it. やくそく, kept. 📸',
+  ],
+  basket: [
+    'Makeup Basket',
+    'A little basket filled with all the things you’ve been wanting. It’s all yours, beb. You deserve to be spoiled, and I’m so happy I got to do this for you. Use them, enjoy them, and feel as pretty as you already are. 🤍',
+  ],
+  journey: [
+    'Dior Saddle Bag',
+    'The bag you’ve always dreamed of, beb. It’s finally yours. You work so hard and give so much of yourself to everyone, so this is me reminding you that you deserve the beautiful things too. Carry it with pride, wherever life takes you, even all the way to Japan. I’m so proud of you. Happy birthday, beb. 🤍',
+  ],
   cake: ['Make a Wish', 'Close your eyes, think of your wish, then blow out the candles. Make it a good one.'],
 }
 const OUT_COPY = ['Wish sent', 'Keep it close to your heart. May it come true this year.']
+const SHOW_MESSAGES = false
 
 export default function GiftViewer({ gift, viewRef, onClose }) {
   const isCake = gift === 'cake'
@@ -368,43 +403,49 @@ export default function GiftViewer({ gift, viewRef, onClose }) {
           <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
       </button>
-      <div className={`gv__note${long ? ' gv__note--long' : ''}`} aria-live="polite">
-        <span className="gv__title">{title}</span>
-        {long ? (
-          <div className="gv__scroll" data-end="0">
-            <div className="gv__scrollin" ref={syncEnd} onScroll={(e) => syncEnd(e.currentTarget)} tabIndex={0} role="region" aria-label={`${title} message, scrollable`}>
-              <p className="gv__msg">{message}</p>
+      {(SHOW_MESSAGES || isCake) && (
+        <div className={`gv__note${SHOW_MESSAGES && long ? ' gv__note--long' : ''}`} aria-live="polite">
+          {SHOW_MESSAGES && (
+            <>
+              <span className="gv__title">{title}</span>
+              {long ? (
+                <div className="gv__scroll" data-end="0">
+                  <div className="gv__scrollin" ref={syncEnd} onScroll={(e) => syncEnd(e.currentTarget)} tabIndex={0} role="region" aria-label={`${title} message, scrollable`}>
+                    <p className="gv__msg">{message}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="gv__msg">{message}</p>
+              )}
+            </>
+          )}
+          {isCake && (
+            <div className="gv__act">
+              {!out ? (
+                <>
+                  <button className="gv__btn gv__btn--main" onClick={startMic} disabled={mic === 'asking' || mic === 'on'} aria-pressed={mic === 'on'}>
+                    <Microphone2Icon size={18} aria-hidden="true" />
+                    <span>{mic === 'on' ? 'Listening… blow now' : mic === 'asking' ? 'Allow the mic…' : 'Blow with your mic'}</span>
+                    {mic === 'on' && (
+                      <span className="gv__meter" aria-hidden="true">
+                        <i ref={meterRef} />
+                      </span>
+                    )}
+                  </button>
+                  <button className="gv__btn" onClick={() => viewRef.current?.puff()}>
+                    Tap to blow
+                  </button>
+                </>
+              ) : (
+                <button className="gv__btn gv__btn--main" onClick={relight}>
+                  Light them again
+                </button>
+              )}
+              {mic === 'denied' && <p className="gv__warn">Mic isn’t available (it needs https and your permission). You can still tap to blow.</p>}
             </div>
-          </div>
-        ) : (
-          <p className="gv__msg">{message}</p>
-        )}
-        {isCake && (
-          <div className="gv__act">
-            {!out ? (
-              <>
-                <button className="gv__btn gv__btn--main" onClick={startMic} disabled={mic === 'asking' || mic === 'on'} aria-pressed={mic === 'on'}>
-                  <Microphone2Icon size={18} aria-hidden="true" />
-                  <span>{mic === 'on' ? 'Listening… blow now' : mic === 'asking' ? 'Allow the mic…' : 'Blow with your mic'}</span>
-                  {mic === 'on' && (
-                    <span className="gv__meter" aria-hidden="true">
-                      <i ref={meterRef} />
-                    </span>
-                  )}
-                </button>
-                <button className="gv__btn" onClick={() => viewRef.current?.puff()}>
-                  Tap to blow
-                </button>
-              </>
-            ) : (
-              <button className="gv__btn gv__btn--main" onClick={relight}>
-                Light them again
-              </button>
-            )}
-            {mic === 'denied' && <p className="gv__warn">Mic isn’t available (it needs https and your permission). You can still tap to blow.</p>}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

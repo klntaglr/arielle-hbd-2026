@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import './index.css'
 import './App.css'
 import musicUrl from './assets/music.mp3'
 
@@ -17,8 +18,8 @@ const FINAL_HOLD_MS = 5500 // how long "Happy Birthday" stays before it fades to
 const FADE_MS = 2400 // fade to black
 
 // --- music ---
-// Ang blindfold ay nagsisimulang umangat ~4s pagkatapos ng tap. Kung nasa X seconds ng mp3 ang
-// "bukas/drop" na gusto mong tumama sa pag-angat, ilagay ang MUSIC_START_AT = X - 4.
+// Ang blindfold ay nagsisimulang umangat ~2s pagkatapos ng tap. Kung nasa X seconds ng mp3 ang
+// "bukas/drop" na gusto mong tumama sa pag-angat, ilagay ang MUSIC_START_AT = X - 2.
 const MUSIC_START_AT = 0 // seconds sa mp3 kung saan magsisimula ang playback
 const MUSIC_VOLUME = 0.9
 const MUSIC_FADE_IN_MS = 600

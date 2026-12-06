@@ -256,20 +256,21 @@ export default function Blindfold({ sceneRef, onDone }) {
     gsap.set(leak, { opacity: 0 })
     gsap.set(vig, { opacity: 1 })
 
-    const tl = gsap.timeline({ delay: 0.2, onComplete: finish })
-    tl.to(leak, { opacity: 0.55, duration: 1.4, ease: 'sine.inOut' }, 0)
-      // first tug, then release
-      .to(state, { tug: 1, duration: 0.5, ease: 'power2.out' }, 1.4)
-      .to(state, { tug: 0, duration: 0.9, ease: 'sine.inOut' })
-      // second, firmer tug
-      .to(state, { tug: 1, duration: 0.45, ease: 'power2.out' }, '+=0.35')
+    const tl = gsap.timeline({ delay: 0.1, onComplete: finish })
+    tl.to(leak, { opacity: 0.55, duration: 0.7, ease: 'sine.inOut' }, 0)
+      // one quick tug (anticipation), then release
+      .to(state, { tug: 1, duration: 0.35, ease: 'power2.out' }, 0.5)
+      .to(state, { tug: 0.4, duration: 0.3, ease: 'sine.inOut' })
+      // firm tug right into the lift
+      .to(state, { tug: 1, duration: 0.3, ease: 'power2.out' }, '+=0.1')
       .addLabel('lift')
-      .to(state, { pull: 1, duration: 3.3, ease: 'power2.inOut' }, 'lift-=0.05')
-      .to(state, { tug: 0, duration: 0.6, ease: 'power2.out' }, 'lift')
-      .to(proxy, { blur: 0, bright: 1, duration: 3.6, ease: 'power2.out', onUpdate: applyFocus }, 'lift+=0.5')
-      .to(leak, { opacity: 0.9, duration: 1.2, ease: 'power1.in' }, 'lift')
-      .to(leak, { opacity: 0, duration: 1.8, ease: 'power1.out' }, 'lift+=2.4')
-      .to(vig, { opacity: 0, duration: 2.4, ease: 'sine.inOut' }, 'lift+=1.8')
+      .to(state, { pull: 1, duration: 1.9, ease: 'power2.inOut' }, 'lift-=0.05')
+      .to(state, { tug: 0, duration: 0.4, ease: 'power2.out' }, 'lift')
+      .to(proxy, { blur: 0, bright: 1, duration: 2.0, ease: 'power2.out', onUpdate: applyFocus }, 'lift+=0.2')
+      .to(leak, { opacity: 0.9, duration: 0.7, ease: 'power1.in' }, 'lift')
+      .to(leak, { opacity: 0, duration: 1.0, ease: 'power1.out' }, 'lift+=1.3')
+      .to(vig, { opacity: 0, duration: 1.3, ease: 'sine.inOut' }, 'lift+=1.0')
+      .call(() => window.dispatchEvent(new Event('bf:open')), null, 'lift+=1.1')
 
     return () => {
       tl.kill()

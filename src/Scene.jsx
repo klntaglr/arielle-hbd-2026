@@ -12,7 +12,7 @@ import patsUrl from './assets/PATS.svg'
 import ticketUrl from './assets/ticket.svg'
 import passportUrl from './assets/passport.svg'
 import arielleUrl from './assets/ayen.svg'
-import { buildJourney, buildFrame } from './journeyModels.js'
+import { buildSaddleBag } from './bagModel.js'
 import * as THREE from 'three'
 import gsap from 'gsap'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
@@ -34,38 +34,59 @@ const ROSE_PINKS = [0xe9a7b8, 0xf0bfcb, 0xd98ea3, 0xf4d3d9, 0xf6e8dc, 0xe3a0b0]
 const BALLOON_COLORS = [0xfff6ee, 0xfaf0e4, 0xf7e2dc, 0xfff6ee, 0xf3c9d2, 0xfdf3ea]
 
 // intro dolly: wide establishing shot (couch + gift table) -> dahan-dahang lapit -> Cake stop
+// 7 keys: 0 close-up -> 1 push-in -> 2 pull back -> 3 left start -> 4 sweep mid -> 5 right end -> 6 = Cake stop
+// 14 keys: 0 wide -> 1 lapit -> 2 couch side -> 3..5 tour pakanan -> 6 far right
+//          -> 7 Gift Table -> 8 Dyson -> 9 Journey -> 10 Camera -> 11 Basket -> 12 pull-back -> 13 = Cake stop
 const CAM = [
-  [0.4, 1.9, 5.4],
-  [0.35, 1.75, 3.6],
-  [0.32, 1.6, 2.5],
-  [0.32, 1.5, 1.9], // = Cake stop, dito mismo mag-land ang intro
+  [0.35, 1.55, 3.6],
+  [0.35, 1.55, 3.1],
+  [-1.9, 1.4, 1.7],
+  [-0.7, 1.5, 2.9],
+  [0.5, 1.55, 3.0],
+  [1.8, 1.5, 2.7],
+  [2.9, 1.45, 2.3],
+  [2.9, 1.45, 0.7], // Gift Table
+  [2.05, 1.25, -1.35], // Dyson
+  [2.45, 1.28, -1.3], // Journey
+  [3.13, 1.17, -1.34], // Camera
+  [3.43, 1.4, -1.26], // Basket
+  [2.4, 1.55, 2.4], // pull-back
+  [0.25, 1.4, 2.1], // = Cake stop, dito mismo mag-land ang intro
 ]
 const TGT = [
-  [0.4, 1.5, -1.2],
-  [0.35, 1.4, -1.1],
-  [0.32, 1.3, -1.0],
-  [0.32, 1.2, -1.0],
+  [0.35, 1.25, -1.0],
+  [0.35, 1.25, -1.0],
+  [-2.3, 1.05, -1.8],
+  [-0.3, 1.25, -1.0],
+  [0.45, 1.3, -1.0],
+  [1.7, 1.2, -1.1],
+  [2.6, 1.15, -1.3],
+  [2.95, 1.0, -2.25],
+  [2.03, 0.84, -2.2],
+  [2.45, 0.98, -2.25],
+  [3.11, 0.89, -2.26],
+  [3.45, 0.98, -2.24],
+  [1.2, 1.25, -1.0],
+  [0.25, 1.3, -1.0],
 ]
-const FOVS = [42, 46, 50, 55] // landscape; ang huli = Cake/default view (kasya ang buong sign)
+const FOVS = [38, 38, 38, 38, 38, 38, 38, 36, 26, 28, 24, 28, 40, 55] // landscape; ang huli = Cake/default view
 // portrait phones: world width to fit at the look-target distance, per CAM/TGT key (smaller = closer)
-const INTRO_WP = [5.9, 3.6, 2.8, 2.2]
+const INTRO_WP = [1.7, 1.6, 1.9, 1.6, 1.6, 1.5, 1.5, 1.8, 0.5, 0.6, 0.34, 0.48, 1.7, 2.15]
 
 // Tour stops: p = camera pos, t = look target, w = world width that must fit on screen, fov = min vertical fov
 // w = width to fit on landscape, wp = width to fit on portrait phones (smaller = closer)
 const STOPS = [
-  { label: 'Cake', p: [0.32, 1.5, 1.9], t: [0.32, 1.2, -1.0], w: 3.4, wp: 2.2, fov: 38, fovl: 55 },
+  { label: 'Cake', p: [0.25, 1.4, 2.1], t: [0.25, 1.3, -1.0], w: 3.4, wp: 2.15, fov: 38, fovl: 55 }, 
   { label: 'Flowers', p: [-1.0, 1.3, 2.0], t: [-0.95, 0.9, 0.1], w: 2.0, wp: 1.15, fov: 34 },
-  { label: 'Gifts', p: [1.15, 1.3, 2.0], t: [1.15, 0.9, -0.1], w: 2.0, wp: 1.15, fov: 34 },
-  { label: 'Gift Table', p: [2.9, 1.45, 0.7], t: [2.95, 1.0, -2.25], w: 2.7, wp: 1.8, fov: 36 },
   { label: 'Dyson Airwrap', p: [2.05, 1.25, -1.35], t: [2.03, 0.84, -2.2], w: 0.55, wp: 0.5, fov: 26 },
+  { label: 'Dior Saddle Bag', p: [2.45, 1.3, -1.3], t: [2.45, 1.03, -2.25], w: 0.66, wp: 0.6, fov: 28 },
   { label: 'Camera', p: [3.13, 1.17, -1.34], t: [3.11, 0.89, -2.26], w: 0.38, wp: 0.34, fov: 24 },
   { label: 'Makeup Basket', p: [3.43, 1.4, -1.26], t: [3.45, 0.98, -2.24], w: 0.52, wp: 0.48, fov: 28 },
   { label: 'Letters', p: [3.72, 1.2, -1.65], t: [3.72, 0.86, -2.25], w: 0.3, wp: 0.24, fov: 24 },
-  { label: 'Journey', p: [2.45, 1.28, -1.3], t: [2.45, 0.98, -2.25], w: 0.7, wp: 0.6, fov: 28 },
   { label: 'Teddy', p: [-1.7, 1.25, 0.7], t: [-2.6, 0.7, -2.0], w: 2.6, wp: 1.7, fov: 40 },
 ]
 
-const GIFT_STOPS = { 'Cake': 'cake', 'Dyson Airwrap': 'dyson', 'Camera': 'canon', 'Makeup Basket': 'basket', 'Journey': 'journey' }
+const GIFT_STOPS = { 'Cake': 'cake', 'Dyson Airwrap': 'dyson', 'Camera': 'canon', 'Makeup Basket': 'basket', 'Dior Saddle Bag': 'journey' }
 
 const mulberry = (a) => () => {
   a |= 0
@@ -1400,8 +1421,8 @@ function build(scene, tier) {
   }
 
   /* room */
-  scene.background = new THREE.Color(0x0c0708)
-  scene.fog = new THREE.FogExp2(0x160c0c, 0.03)
+  scene.background = new THREE.Color(0x120c0d)
+  scene.fog = new THREE.FogExp2(0x1b1112, 0.03)
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), M.floor)
   floor.rotation.x = -Math.PI / 2
@@ -2136,6 +2157,7 @@ function build(scene, tier) {
     card.rotation.set(-1.2, 0, -0.1)
     place(card, 0.17, 0.47, -0.1, g)
 
+    g.name = 'bouquet'
     g.quaternion.setFromUnitVectors(_up, _d.set(-0.28, 0.6, 0.75).normalize())
     place(g, -0.6, TOP + 0.045, -0.12)
     contact(-0.6, 0.0, 0.3)
@@ -2580,8 +2602,16 @@ function build(scene, tier) {
         ),
       )
       const rs = mulberry(5)
-      const stems = new THREE.InstancedMesh(stemGeo, M.leaf, 12)
-      for (let i = 0; i < 12; i++) {
+      const lo = tier === 'low'
+      const hi = tier === 'high'
+      const HC = 0.19 // centre of the flower ball
+      const mixc = (a, b, t) => a + (b - a) * t
+
+      /* ---- stalks: thick green stems, slight colour variation, converge at the vase base ---- */
+      const NS = 12
+      const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0042, 0.0048, 1, 8), std(0xffffff, { roughness: 0.5 }), NS)
+      const SC = [0x7f9a5c, 0x8aa66a, 0x6f8c52, 0x93ad74]
+      for (let i = 0; i < NS; i++) {
         const a = rs() * 6.28
         const s = rs() * 0.07
         _d.set(Math.cos(a) * s, 0.14, Math.sin(a) * s)
@@ -2589,49 +2619,190 @@ function build(scene, tier) {
         _o.position.set(0, 0.03, 0).addScaledVector(_d, 0.5)
         _d.normalize()
         _o.quaternion.setFromUnitVectors(_up, _d)
-        _o.scale.set(3, len, 3)
+        _o.scale.set(1, len, 1)
         _o.updateMatrix()
         stems.setMatrixAt(i, _o.matrix)
+        stems.setColorAt(i, _c.setHex(SC[i % 4]))
       }
-      // 4-petal florets packed into a dome
-      const fl = []
-      for (let i = 0; i < 4; i++) {
-        const g = new THREE.SphereGeometry(1, 6, 4)
-        g.scale(0.011, 0.002, 0.008)
-        g.translate(0.008, 0, 0)
-        g.rotateY((i * Math.PI) / 2)
-        fl.push(g)
+
+      /* ---- one floret = 4 rounded, cupped sepals + a tiny yellow-green core (merged, instanced) ---- */
+      const SEP = 0.0108 // sepal length ~ width (floret ~2.2 cm)
+      const sepal = (k) => {
+        const len = SEP * [1, 0.94, 1.05, 0.97][k]
+        const wid = SEP * [1, 1.06, 0.95, 1.02][k]
+        const g = new THREE.PlaneGeometry(1, 1, 2, 6)
+        const p = g.attributes.position
+        const col = new Float32Array(p.count * 3)
+        for (let i = 0; i < p.count; i++) {
+          const nx = p.getX(i) * 2 // -1..1 across
+          const v = p.getY(i) + 0.5 // 0 = floret centre -> 1 = tip
+          // narrow at the base, widest ~55%, round tip
+          const prof = v < 0.55 ? 0.28 + 0.72 * Math.sin((v / 0.55) * 1.5708) : Math.sqrt(Math.max(1 - ((v - 0.55) / 0.45) ** 2, 0.002))
+          // edges + tip curl up (cupped petal)
+          p.setXYZ(i, nx * prof * wid * 0.5, v * len + 0.0007, len * (0.1 * nx * nx * prof * v + 0.17 * v * v) + 0.0006)
+          // pale green-cream heart -> white -> faint cream edge
+          const m = Math.min(v / 0.42, 1)
+          const e = Math.max((v - 0.72) / 0.28, 0) * 0.5
+          col[i * 3] = mixc(mixc(0.86, 1, m), 0.965, e)
+          col[i * 3 + 1] = mixc(mixc(0.92, 0.995, m), 0.975, e)
+          col[i * 3 + 2] = mixc(mixc(0.74, 0.97, m), 0.925, e)
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+        g.computeVertexNormals()
+        g.rotateX(-Math.PI / 2) // lie flat, cup faces +Y
+        g.rotateY((k * Math.PI) / 2 + [0.1, -0.08, 0.06, -0.12][k])
+        return g
       }
-      const floretGeo = mergeGeometries(fl)
-      fl.forEach((g) => g.dispose())
-      const N = tier === 'low' ? 46 : tier === 'mid' ? 72 : 104
-      const heads = new THREE.InstancedMesh(floretGeo, std(0xffffff, { roughness: 0.8, side: THREE.DoubleSide }), N)
-      const WH = [0xfffdf8, 0xf6f1e4, 0xfbf6ea, 0xf2ecde]
-      for (let i = 0; i < N; i++) {
-        const a = i * 2.39996
-        const tilt = Math.sqrt((i + 0.5) / N) * 1.35
-        _d.set(Math.sin(tilt) * Math.cos(a), Math.cos(tilt), Math.sin(tilt) * Math.sin(a))
-        _o.position.copy(_d).multiplyScalar(0.1)
-        _o.position.y += 0.17
-        _o.quaternion.setFromUnitVectors(_up, _d)
-        _o.rotateY(rs() * 6.28)
-        _o.scale.setScalar(0.85 + rs() * 0.5)
-        _o.updateMatrix()
-        heads.setMatrixAt(i, _o.matrix)
-        heads.setColorAt(i, _c.setHex(WH[i % 4]))
+      const core = new THREE.SphereGeometry(0.0019, 5, 3)
+      core.translate(0, 0.0012, 0)
+      const cc = new Float32Array(core.attributes.position.count * 3)
+      for (let i = 0; i < cc.length; i += 3) {
+        cc[i] = 0.74
+        cc[i + 1] = 0.82
+        cc[i + 2] = 0.5
       }
-      const lv = new THREE.InstancedMesh(G.sphere, M.leaf, 6)
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * 6.28 + 0.3
-        _d.set(Math.sin(1.45) * Math.cos(a), Math.cos(1.45), Math.sin(1.45) * Math.sin(a))
-        _o.position.copy(_d).multiplyScalar(0.1)
-        _o.position.y += 0.17
-        _o.quaternion.setFromUnitVectors(_up, _d)
-        _o.scale.set(0.03, 0.004, 0.016)
-        _o.updateMatrix()
-        lv.setMatrixAt(i, _o.matrix)
+      core.setAttribute('color', new THREE.BufferAttribute(cc, 3))
+      const parts = [0, 1, 2, 3].map(sepal)
+      parts.push(core)
+      const floretGeo = mergeGeometries(parts)
+      parts.forEach((g) => g.dispose())
+
+      const hyOpts = { color: 0xffffff, roughness: 0.62, vertexColors: true, side: THREE.DoubleSide, emissive: 0x3a3228, emissiveIntensity: 0.3 }
+      const hyMat = lo
+        ? new THREE.MeshStandardMaterial(hyOpts)
+        : new THREE.MeshPhysicalMaterial({
+            ...hyOpts,
+            sheen: 0.6,
+            sheenColor: new THREE.Color(0xffffff),
+            sheenRoughness: 0.5,
+            bumpMap: petalBump,
+            bumpScale: 0.6,
+          })
+
+      /* ---- the flower ball: outer shell + darker inner fill layer (no see-through gaps) ---- */
+      const N1 = lo ? 110 : hi ? 260 : 180
+      const N2 = lo ? 30 : hi ? 90 : 60
+      const heads = new THREE.InstancedMesh(floretGeo, hyMat, N1 + N2)
+      heads.frustumCulled = false
+      const WH = [0xfffdf8, 0xf8f4e8, 0xfbf7ee, 0xf1eddd, 0xf6f8ee]
+      const FS = lo ? 1.18 : 1 // fewer florets on low tier -> a bit bigger
+      let n = 0
+      const layer = (count, R, thMax, shade, big) => {
+        for (let i = 0; i < count; i++, n++) {
+          const a = i * 2.39996 + rs() * 0.25
+          const th = Math.sqrt((i + 0.5) / count) * thMax
+          _d.set(Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a))
+          const r = R * (1 + (rs() - 0.5) * 0.09) // depth jitter: surface isn't a perfect sphere
+          _o.position.set(_d.x * r, HC + _d.y * r * 0.88, _d.z * r) // slightly flattened ball
+          _d.x += (rs() - 0.5) * 0.5 // random lean so florets don't look machined
+          _d.y += (rs() - 0.5) * 0.5
+          _d.z += (rs() - 0.5) * 0.5
+          _d.normalize()
+          _o.quaternion.setFromUnitVectors(_up, _d)
+          _o.rotateY(rs() * 6.2832)
+          _o.scale.setScalar((0.82 + rs() * 0.5) * FS * big)
+          _o.updateMatrix()
+          heads.setMatrixAt(n, _o.matrix)
+          heads.setColorAt(n, _c.setHex(WH[(rs() * WH.length) | 0]).multiplyScalar(shade * (1 - 0.16 * (th / thMax) ** 2)))
+        }
       }
-      vg.add(stems, heads, lv)
+      layer(N1, 0.095, 1.95, 1, 1)
+      layer(N2, 0.072, 1.75, 0.84, 1.25)
+
+      /* ---- real hydrangea leaves: serrated outline + veins (alpha-tested), folded on the midrib, drooping over the rim ---- */
+      const leafTex = tex(
+        (() => {
+          const c = document.createElement('canvas')
+          c.width = 256
+          c.height = 512
+          const x = c.getContext('2d')
+          const hw = (t) => 118 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.85) // half-width, t: 0 base -> 1 tip
+          const yAt = (t) => 504 - t * 496
+          const T = 38
+          x.beginPath()
+          for (let k = 0; k <= T; k++) {
+            const t = k / T
+            const w = hw(t) * (k % 2 ? 0.955 : 1.02) // saw teeth
+            if (k) x.lineTo(128 + w, yAt(t))
+            else x.moveTo(128 + w, yAt(t))
+          }
+          for (let k = T; k >= 0; k--) {
+            const t = k / T
+            x.lineTo(128 - hw(t) * (k % 2 ? 0.955 : 1.02), yAt(t))
+          }
+          x.closePath()
+          const g = x.createLinearGradient(0, 504, 0, 8)
+          g.addColorStop(0, '#4d6a39')
+          g.addColorStop(0.5, '#6a8c4d')
+          g.addColorStop(1, '#5a7a40')
+          x.fillStyle = g
+          x.fill()
+          x.save()
+          x.clip()
+          x.strokeStyle = 'rgba(196,218,158,0.6)'
+          x.lineCap = 'round'
+          x.lineWidth = 3.4
+          x.beginPath()
+          x.moveTo(128, yAt(0))
+          x.lineTo(128, yAt(0.97))
+          x.stroke()
+          x.lineWidth = 1.5
+          for (let k = 1; k <= 9; k++) {
+            const t = k * 0.095
+            ;[-1, 1].forEach((sd) => {
+              x.beginPath()
+              x.moveTo(128, yAt(t))
+              x.quadraticCurveTo(128 + sd * hw(t + 0.06) * 0.55, yAt(t + 0.07), 128 + sd * hw(t + 0.14) * 0.97, yAt(t + 0.2))
+              x.stroke()
+            })
+          }
+          const lr = mulberry(31)
+          for (let i = 0; i < 1400; i++) {
+            const v = lr() > 0.5 ? 255 : 20
+            x.fillStyle = `rgba(${v},${v},${v},0.04)`
+            x.fillRect(lr() * 256, lr() * 512, 2, 2)
+          }
+          x.restore()
+          const t = new THREE.CanvasTexture(c)
+          t.colorSpace = THREE.SRGBColorSpace
+          t.anisotropy = 4
+          return t
+        })(),
+      )
+      const leafGeo = new THREE.PlaneGeometry(0.062, 0.1, 4, 8)
+      leafGeo.translate(0, 0.05, 0) // base at the origin, tip along +Y
+      const lp = leafGeo.attributes.position
+      for (let i = 0; i < lp.count; i++) {
+        const nx = lp.getX(i) / 0.031
+        const v = lp.getY(i) / 0.1
+        const prof = Math.pow(Math.sin(Math.PI * Math.pow(Math.min(Math.max(v, 0), 1), 0.72)), 0.85)
+        lp.setZ(i, 0.012 * Math.abs(nx) * prof - 0.034 * v * v + 0.002 * Math.sin(v * 9)) // midrib fold, tip droop, tiny wave
+      }
+      leafGeo.computeVertexNormals()
+      const NL = lo ? 5 : 9
+      const leaves = new THREE.InstancedMesh(
+        leafGeo,
+        std(0xffffff, { roughness: 0.58, side: THREE.DoubleSide, map: leafTex, alphaTest: 0.45 }),
+        NL,
+      )
+      leaves.frustumCulled = false
+      const LC = [0xffffff, 0xe6f0d8, 0xd2e0c0]
+      const lm = new THREE.Matrix4()
+      const LX = new THREE.Vector3()
+      const LY = new THREE.Vector3()
+      const LZ = new THREE.Vector3()
+      for (let i = 0; i < NL; i++) {
+        const a = (i / NL) * 6.2832 + rs() * 0.5
+        LY.set(Math.cos(a) * 0.82, -(0.32 + rs() * 0.2), Math.sin(a) * 0.82).normalize() // outward + down
+        LZ.copy(_up).addScaledVector(LY, -LY.y).normalize() // leaf top face points up
+        LX.crossVectors(LY, LZ)
+        lm.makeBasis(LX, LY, LZ)
+        lm.scale(_d.setScalar(0.85 + rs() * 0.35))
+        lm.setPosition(Math.cos(a) * 0.045, 0.18 + rs() * 0.012, Math.sin(a) * 0.045)
+        leaves.setMatrixAt(i, lm)
+        leaves.setColorAt(i, _c.setHex(LC[i % 3]))
+      }
+      vg.add(stems, heads, leaves)
     }
 
     /* Santal candle on a travertine tray + ring dish with gold bracelet */
@@ -3211,7 +3382,7 @@ function build(scene, tier) {
     /* ---------- journey: nasa mismong gift table (pinahaba pakaliwa) ---------- */
     {
       const jx = -0.6
-      const journey = buildJourney(tier, redraws, { pats: patsUrl, ticket: ticketUrl, passport: passportUrl, jp: jpUrl, jp1: jp1Url })
+      const journey = buildSaddleBag(tier, redraws)
       journey.position.set(jx, TY, 0)
       gift.add(journey)
     }
@@ -3428,15 +3599,15 @@ function build(scene, tier) {
       contact(px, pz, 0.24)
     }
     setting(-1.38, 0.2, 1, DN.steak, true)
-    setting(1.46, 0.2, -1, DN.pasta, false)
+    setting(1.4, 0.2, -1, DN.pasta, false)
 
     // side dishes stay with each guest: left = salad + lava cake, right = bread + butter
     put(DN.bowl, ware, -1.15, TOP, 0.74)
     put(DN.salad, food, -1.15, TOP, 0.74)
     put(DN.plate, ware, -0.82, TOP, 0.82, 0, 0.8)
     put(DN.dessert, food, -0.82, TOP, 0.82, 0, 0.8)
-    put(DN.plate, ware, 1.2, TOP, 0.74, 0, 0.75)
-    put(DN.bread, food, 1.2, TOP, 0.74, 0.4, 0.75)
+    put(DN.plate, ware, 0.95, TOP, 0.72, 0, 0.75)
+    put(DN.bread, food, 0.95, TOP, 0.72, 0.4, 0.75)
 
 
 
@@ -3634,7 +3805,7 @@ function build(scene, tier) {
       }
       pg.computeVertexNormals()
       pg.rotateX(-Math.PI / 2)
-      const keep = [[-1.38, 0.2, 0.26], [1.46, 0.2, 0.26], [-1.15, 0.74, 0.2], [-0.82, 0.82, 0.18], [1.2, 0.74, 0.16], [0.62, 0.38, 0.22], [0.12, 0.05, 0.3], [-0.5, 0.1, 0.38], [-0.95, 0, 0.2], [-1.3, -0.52, 0.2], [-1.02, -0.64, 0.1], [1.3, -0.6, 0.22], [1.32, 0.6, 0.2], [1.05, 0.84, 0.2], [0.12, 0.56, 0.14], [-0.7, -0.42, 0.1], [0.94, -0.42, 0.1], [0.88, -0.1, 0.1], [-0.62, -0.1, 0.1], [0.3, -0.72, 0.1], [0.52, -0.66, 0.1], [-0.2, -0.7, 0.1], [-0.8, 0.4, 0.3], [0.98, 0.3, 0.08], [0.88, 0.5, 0.08], [-1.18, 0.34, 0.08], [-1.16, 0.49, 0.08], [1.26, 0.34, 0.08], [1.24, 0.49, 0.08]]
+      const keep = [[-1.38, 0.2, 0.26], [1.4, 0.2, 0.26], [-1.15, 0.74, 0.2], [-0.82, 0.82, 0.18], [0.95, 0.72, 0.16], [0.62, 0.38, 0.22], [0.12, 0.05, 0.3], [-0.5, 0.1, 0.38], [-0.95, 0, 0.2], [-1.3, -0.52, 0.2], [-1.02, -0.64, 0.1], [1.3, -0.6, 0.22], [1.32, 0.6, 0.2], [1.05, 0.84, 0.2], [0.12, 0.56, 0.14], [-0.7, -0.42, 0.1], [0.94, -0.42, 0.1], [0.88, -0.1, 0.1], [-0.62, -0.1, 0.1], [0.3, -0.72, 0.1], [0.52, -0.66, 0.1], [-0.2, -0.7, 0.1], [-0.8, 0.4, 0.3], [0.98, 0.3, 0.08], [0.88, 0.5, 0.08], [-1.18, 0.34, 0.08], [-1.16, 0.49, 0.08], [1.2, 0.34, 0.08], [1.18, 0.49, 0.08]]
       const N = tier === 'low' ? 14 : 30
       const petals = new THREE.InstancedMesh(pg, std(0xffffff, { roughness: 0.55, side: THREE.DoubleSide }), N)
       const pr = mulberry(404)
@@ -3699,6 +3870,229 @@ function build(scene, tier) {
       f.h *= S
     })
   }
+
+  /* ---------- confetti: white + pink paper that flutters down and lands on the cloth, the props or the floor ---------- */
+  const confetti = (() => {
+    const N = tier === 'low' ? 48 : tier === 'mid' ? 70 : 90
+    const K = 0.88 // same K / S as the "tighten the table" block above
+    const S = 1.1
+    const AX = 1.13 * 1.5 * K // cloth half-axes
+    const AZ = 1.13 * 1.15 * K
+    const GRAV = 9.8
+    const CN = 9 // drag across the paper face -> ~1 m/s when it falls flat
+    const CT = 0.35 // light overall air drag
+    const AL = 14 // torque that turns the face into the airflow (this is the flutter)
+    const WD = 2.4 // angular damping
+    const KICK = 7 // small random turbulence torque
+    const view = { cx: 0.35, hw: 1.7, top: 2.6 } // visible area at the table, set on burst()
+    let sizeK = 1 // piece size multiplier (bigger on phones)
+
+    // colliders in the same pre-tighten table coords used to place the props: [x, z, radius, height above cloth, thin?]
+    // thin = glass / candle / bottle: the paper slides off instead of resting on top
+    const COL = [
+      [0.12, 0.05, 0.24, 0.014], [0.12, 0.05, 0.16, 0.32], // cake board + cake
+      [-0.6, -0.02, 0.27, 0.33], // bouquet
+      [-0.78, -0.62, 0.17, 0.36], [0.74, -0.52, 0.17, 0.36], // vases
+      [-1.08, -0.64, 0.04, 0.55, 1], [1.0, -0.64, 0.04, 0.55, 1], // candlesticks
+      [-0.42, -0.65, 0.04, 0.33, 1], [-0.2, -0.7, 0.04, 0.33, 1], [-1.3, -0.68, 0.04, 0.33, 1], [0.3, -0.72, 0.06, 0.27, 1], // bottles + bucket
+      [0.52, -0.66, 0.07, 0.03], // olive dish
+      [0.98, 0.04, 0.045, 0.08, 1], [1.06, -0.06, 0.045, 0.08, 1], [1.04, 0.14, 0.045, 0.08, 1], // votives
+      [-1.2, -0.12, 0.045, 0.08, 1], [-1.1, -0.22, 0.045, 0.08, 1], [-1.27, -0.24, 0.045, 0.08, 1],
+      [-1.38, 0.2, 0.165, 0.03], [-1.38, 0.2, 0.11, 0.085], // steak plate + food
+      [1.4, 0.2, 0.165, 0.03], [1.4, 0.2, 0.1, 0.09], // pasta plate + food
+      [-1.15, 0.74, 0.13, 0.07], [-1.15, 0.74, 0.09, 0.09], // salad bowl
+      [-0.82, 0.82, 0.13, 0.03], [-0.82, 0.82, 0.08, 0.06], // dessert plate
+      [0.95, 0.72, 0.12, 0.03], [0.95, 0.72, 0.07, 0.07], // bread plate
+      [0.62, 0.38, 0.18, 0.03], [0.62, 0.38, 0.12, 0.085], // strawberries
+      [0.12, 0.56, 0.09, 0.07], [0.12, 0.56, 0.06, 0.1], // macarons
+      [-1.18, 0.38, 0.05, 0.26, 1], [-1.2, 0.53, 0.05, 0.26, 1], [1.2, 0.38, 0.05, 0.26, 1], [1.22, 0.53, 0.05, 0.26, 1], // wine glasses
+      [-1.5, -0.38, 0.11, 0.27], // gift boxes
+      [1.4, -0.52, 0.15, 0.24], [1.14, -0.42, 0.1, 0.2], [1.52, -0.26, 0.13, 0.22], [1.3, -0.14, 0.11, 0.09], // bags + Dior box
+    ].map(([x, z, r, h, thin]) => ({ x: x * K, z: z * K, r: r * S, top: TOP + h * S, thin: !!thin }))
+
+    // same ripple as the cloth top geometry, so the paper rests ON the wrinkles
+    const clothY = (X, Z) => {
+      const x = X / K
+      const z = Z / K
+      const edge = Math.min(Math.hypot(x / 1.5, z / 1.15) / 1.13, 1)
+      return TOP + (0.0035 * Math.sin(x * 9 + z * 4) + 0.0025 * Math.sin(z * 13 - x * 5 + 1.3)) * edge
+    }
+    // highest flat surface under (x, z): cloth -> prop top, else rug, else floor
+    const supportAt = (x, z) => {
+      let h = Math.hypot(x / AX, z / AZ) < 1 ? clothY(x, z) : Math.hypot(x / 2.9, z / 2.4) < 1 ? 0.004 : 0
+      for (let i = 0; i < COL.length; i++) {
+        const c = COL[i]
+        if (!c.thin && (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r && c.top > h) h = c.top
+      }
+      return h
+    }
+    // side collisions: slide off props and down the table skirt
+    const pushOut = (p) => {
+      if (p.y > TOP + 0.01) {
+        for (let i = 0; i < COL.length; i++) {
+          const c = COL[i]
+          if (p.y >= c.top - 0.004) continue
+          const dx = p.x - c.x
+          const dz = p.z - c.z
+          const rr = c.r + 0.006
+          const d2 = dx * dx + dz * dz
+          if (d2 < rr * rr) {
+            const d = Math.sqrt(d2) || 1e-4
+            p.x = c.x + (dx / d) * rr
+            p.z = c.z + (dz / d) * rr
+          }
+        }
+      } else if (p.y < TOP - 0.004) {
+        const s = 1 + 0.124 * Math.min((TOP - p.y) / 0.65, 1)
+        const nrm = Math.hypot(p.x / AX, p.z / AZ)
+        if (nrm < s) {
+          const k = (s + 0.004) / Math.max(nrm, 1e-4)
+          p.x *= k
+          p.z *= k
+        }
+      }
+    }
+
+    // render
+    const mat = std(0xffffff, { roughness: 0.55, side: THREE.DoubleSide, emissive: 0xffd6e0, emissiveIntensity: 0.22 })
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, N)
+    im.frustumCulled = false
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    // deeper pinks so they still show up on the cream cloth; whites show up on the floor / wall
+    const PAL = [0xffffff, 0xfff7f2, 0xfdeff3, 0xffffff, 0xf06f9b, 0xf49ab8, 0xf7b6cc, 0xee86a8, 0xf9c0d2, 0xf49ab8]
+    const _m = new THREE.Matrix4()
+    const _s = new THREE.Vector3()
+    const _n = new THREE.Vector3()
+    const _a = new THREE.Vector3()
+    const _b = new THREE.Vector3()
+    const _q = new THREE.Quaternion()
+    const _e = new THREE.Euler()
+    const P = Array.from({ length: N }, () => ({
+      p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(),
+      q: new THREE.Quaternion(), qf: new THREE.Quaternion(),
+      st: 3, delay: 0, t2: 0, sx: 0.03, sy: 0.018, ph: 0, lift: 0.0007,
+    }))
+    const hide = (i) => im.setMatrixAt(i, _m.makeScale(0, 0, 0))
+    for (let i = 0; i < N; i++) {
+      hide(i)
+      im.setColorAt(i, _c.setHex(PAL[i % PAL.length])) // ~3/7 white, 4/7 pink
+    }
+    scene.add(im)
+
+    const write = (i, c) => im.setMatrixAt(i, _m.compose(c.p, c.q, _s.set(c.sx, c.sy, 1)))
+    const spawn = (c) => {
+      const r = Math.random
+      c.p.set(view.cx + (r() + r() - 1) * view.hw, view.top + 0.1 + r() * 0.9, (r() + r() - 1) * 1.2) // just above the visible frame
+      c.v.set((r() - 0.5) * 0.7, -0.3 - r() * 0.8, (r() - 0.5) * 0.5)
+      c.w.set((r() - 0.5) * 12, (r() - 0.5) * 12, (r() - 0.5) * 12)
+      c.q.setFromEuler(_e.set(r() * 6.28, r() * 6.28, r() * 6.28))
+      c.st = 1
+    }
+    const fly = (c, dt, t) => {
+      const { p, v, w, q } = c
+      v.y -= GRAV * dt
+      v.x += Math.sin(t * 0.7 + c.ph) * 0.12 * dt // soft drifting air
+      v.z += Math.cos(t * 0.53 + c.ph * 1.3) * 0.12 * dt
+      _n.set(0, 0, 1).applyQuaternion(q)
+      const vn = v.dot(_n)
+      v.addScaledVector(_n, vn / (1 + CN * Math.abs(vn) * dt) - vn) // implicit drag along the face normal (stable at any dt)
+      v.multiplyScalar(Math.exp(-CT * dt))
+      const sp = v.length()
+      if (sp > 0.05) {
+        _a.copy(v).multiplyScalar((vn >= 0 ? 1 : -1) / sp)
+        w.addScaledVector(_b.crossVectors(_n, _a), AL * sp * dt) // restoring torque -> pendulum flutter
+      }
+      w.multiplyScalar(Math.exp(-WD * dt))
+      w.x += (Math.random() - 0.5) * KICK * dt
+      w.y += (Math.random() - 0.5) * KICK * dt
+      w.z += (Math.random() - 0.5) * KICK * dt
+      p.addScaledVector(v, dt)
+      const wl = w.length()
+      if (wl > 1e-5) q.premultiply(_q.setFromAxisAngle(_a.copy(w).divideScalar(wl), wl * dt)).normalize()
+      pushOut(p)
+      const ground = supportAt(p.x, p.z)
+      if (v.y <= 0 && p.y <= ground + c.lift) {
+        p.y = ground + c.lift
+        c.st = 2
+        c.t2 = 0
+        v.set(v.x * 0.25, 0, v.z * 0.25) // paper does not bounce, only a short slide
+        _n.set(0, 0, 1).applyQuaternion(q)
+        c.qf.copy(q).premultiply(_q.setFromUnitVectors(_n, _up)) // lie flat, keep its yaw
+        const r = Math.random
+        c.qf.premultiply(_q.setFromAxisAngle(_a.set(r() - 0.5, 0, r() - 0.5).normalize(), r() * 0.05)) // a hair of tilt
+      }
+    }
+    const settle = (c, dt) => {
+      c.t2 += dt
+      const k = Math.exp(-14 * dt)
+      c.v.x *= k
+      c.v.z *= k
+      c.p.x += c.v.x * dt
+      c.p.z += c.v.z * dt
+      c.p.y = supportAt(c.p.x, c.p.z) + c.lift
+      c.q.slerp(c.qf, 1 - Math.exp(-16 * dt))
+      if (c.t2 > 0.5) {
+        c.q.copy(c.qf)
+        c.st = 3
+      }
+    }
+
+    let running = false
+    let started = false
+    let t0 = 0
+    let last = 0
+    const burst = (v) => {
+      if (running) return
+      if (v) {
+        view.cx = v.cx
+        view.hw = v.hw
+        view.top = v.top
+        sizeK = v.size
+      }
+      const r = Math.random
+      P.forEach((c, i) => {
+        c.st = 0
+        c.t2 = 0
+        c.delay = r() * 2.2 // staggered, so it feels like a soft shower and not one blast
+        c.sx = (0.024 + r() * 0.012) * sizeK
+        c.sy = c.sx * (0.5 + r() * 0.25)
+        c.ph = r() * 6.28
+        c.lift = 0.0006 + r() * 0.0012 // tiny offset so overlapping pieces do not z-fight
+        hide(i)
+      })
+      im.instanceMatrix.needsUpdate = true
+      started = false
+      running = true
+    }
+    anims.push((t) => {
+      if (!running) return
+      if (!started) {
+        started = true
+        t0 = t
+        last = t
+      }
+      const dt = Math.min(Math.max(t - last, 0), 0.05) // clamped, survives tab switches
+      last = t
+      if (dt === 0) return
+      const el = t - t0
+      let alive = 0
+      for (let i = 0; i < N; i++) {
+        const c = P[i]
+        if (c.st === 3) continue
+        alive++
+        if (c.st === 0) {
+          if (el < c.delay) continue
+          spawn(c)
+        }
+        if (c.st === 1) fly(c, dt, t)
+        else settle(c, dt)
+        write(i, c)
+      }
+      im.instanceMatrix.needsUpdate = true
+      if (!alive) running = false // all resting: no more per-frame work
+    })
+    return { burst }
+  })()
 
   /* balloons (instanced, glossy) + foil hearts */
   const heartShape = (() => {
@@ -3868,7 +4262,7 @@ function build(scene, tier) {
 
 
   /* lights (3 total, no real-time shadows) */
-  scene.add(new THREE.HemisphereLight(0xffe6d6, 0x3a2a2a, 0.22))
+  scene.add(new THREE.HemisphereLight(0xffe6d6, 0x3a2a2a, 0.28))
   const cakeLight = new THREE.PointLight(0xffb06a, 0.55, 5, 2)
   cakeLight.position.set(0.12, TOP + 0.7, 0.4)
   scene.add(cakeLight)
@@ -3948,6 +4342,7 @@ function build(scene, tier) {
     update,
     redraw,
     dispose,
+    burst: confetti.burst,
     gifts: { ...Object.fromEntries(['dyson', 'canon', 'basket', 'journey'].map((n) => [n, scene.getObjectByName(n)])), cake: scene.getObjectByName('birthdayCake') },
     glossy: [M.balloon, M.balloonClear],
   }
@@ -4000,7 +4395,7 @@ export default function Scene() {
     const pmrem = new THREE.PMREMGenerator(renderer)
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     scene.environment = envTex
-    scene.environmentIntensity = 0.2
+    scene.environmentIntensity = 0.24
     pmrem.dispose()
 
     const camera = new THREE.PerspectiveCamera(44, 1, 0.05, 40)
@@ -4066,6 +4461,7 @@ export default function Scene() {
     const shot = { px: 0, py: 0, pz: 0, tx: 0, ty: 0, tz: 0, w: 0.1, wp: 0.1, fov: 38, fovl: 38 }
     let cur = 0
     const fromIntro = () => {
+      setReady(true) // nav + "Make a wish" / "View in 3D" ay lalabas lang pagkatapos (o kapag na-skip) ang intro
       if (explore.on) return
       if (tween) tween.kill()
       explore.on = true
@@ -4097,6 +4493,23 @@ export default function Scene() {
     }
     goRef.current = goTo
 
+    // confetti kapag umaangat ang blindfold (event galing sa Blindfold.jsx); walang confetti sa reduced-motion
+    const onBfOpen = () => {
+      if (reduce) return
+      // measure what the camera really sees at the table, so phones get bigger pieces in a narrower area
+      const dist = Math.max(camera.position.z, 1.5)
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist
+      const halfW = halfH * aspect
+      const pxPerM = host.clientWidth / (2 * halfW)
+      world.burst({
+        cx: look.x,
+        hw: Math.min(halfW * 0.9, 1.7),
+        top: look.y + halfH,
+        size: THREE.MathUtils.clamp(16 / (0.03 * pxPerM), 1, 2.6), // target ~16px pieces
+      })
+    }
+    window.addEventListener('bf:open', onBfOpen)
+
     const openGift = (key) => {
       if (viewRef.current || !world.gifts[key]) return
       viewRef.current = createGiftViewer(world.gifts[key], envTex)
@@ -4126,11 +4539,20 @@ export default function Scene() {
     host.addEventListener('pointerdown', onDown)
     host.addEventListener('pointerup', onUp)
 
+    // beats: close-up push-in -> pull back -> slide left -> sweep right -> settle sa Cake stop
+    const E = 1 / (CAM.length - 1) // bawat key = E sa spline
     const tween = reduce
       ? null
-      : gsap.to(rig, { p: 1, duration: 12, delay: 6, ease: 'power2.inOut', onComplete: fromIntro })
+      : gsap
+          .timeline({ delay: 1.2, onComplete: fromIntro })
+          .to(rig, { p: E * 1, duration: 4.0, ease: 'sine.inOut' }) // wide, bahagyang lapit
+          .to(rig, { p: E * 2, duration: 3.5, ease: 'sine.inOut' }, '+=0.3') // glide sa couch side
+          .to(rig, { p: E * 6, duration: 10, ease: 'sine.inOut' }, '+=0.5') // tour: kaliwa -> kanan
+          .to(rig, { p: E * 11, duration: 15, ease: 'sine.inOut' }) // mabagal na tuloy-tuloy na pass sa gift table at gifts
+          .to(rig, { p: 1, duration: 6.5, ease: 'sine.inOut' }) // pull-back, settle sa gitna ng mesa
 
-    const readyT = setTimeout(() => setReady(true), 9000) // after the blindfold finishes
+    // reduced-motion: walang intro, kaya lalabas agad ang nav pagkatapos ng blindfold
+    const readyT = reduce ? setTimeout(() => setReady(true), 4500) : null
 
     let tx0 = 0
     let ty0 = 0
@@ -4240,6 +4662,7 @@ export default function Scene() {
       host.removeEventListener('touchend', onTE)
       ro.disconnect()
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('bf:open', onBfOpen)
       renderer.domElement.removeEventListener('webglcontextlost', onLost)
       host.removeEventListener('pointerdown', onDown)
       host.removeEventListener('pointerup', onUp)
